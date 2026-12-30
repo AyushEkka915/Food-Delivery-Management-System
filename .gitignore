@@ -9,6 +9,10 @@ target/
 !**/wrapper/*.jar
 hs_err_pid*
 
+# Runtime user uploads (food images are persisted outside source control)
+**/uploads/
+**/food-images/
+
 # Node / Vite
 node_modules/
 dist/
@@ -27,6 +31,23 @@ dist-ssr
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
+**/.vscode/
+**/.vscode/**
+backend/src/main/resources/static/.vscode/
+!.vscode/
+!.vscode/settings.json
+!.vscode/extensions.json
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.code-workspace
+
+# Local secret-bearing Spring configuration
+**/application-local.yml
+**/application-local.yaml
+**/application-secrets.yml
+**/application-secrets.yaml
 
 # OS metadata
 .DS_Store
@@ -36,6 +57,15 @@ desktop.ini
 # Logs
 logs/
 *.log
+
+# Editor, Office and other transient files
+~$*
+*.tmp
+*.temp
+*.swp
+*.swo
+*.bak
+*.orig
 
 # Project-local toolchain (JDK / Maven / Node archives and extractions)
 .tools/

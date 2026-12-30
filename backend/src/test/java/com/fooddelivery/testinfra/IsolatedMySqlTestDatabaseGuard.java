@@ -33,6 +33,11 @@ final class IsolatedMySqlTestDatabaseGuard {
                     "Database integration tests must activate the 'test' profile; refusing datasource startup.");
         }
 
+        requireExactValue(environment, "spring.jpa.hibernate.ddl-auto", "validate");
+        requireExactValue(environment, "spring.flyway.enabled", "true");
+        requireExactValue(environment, "spring.flyway.validate-on-migrate", "true");
+        requireExactValue(environment, "spring.flyway.clean-disabled", "true");
+
         String url = environment.getProperty("spring.datasource.url", "").trim();
         if (!EXPECTED_URL.equals(url) || !isExpectedUrl(url)) {
             throw new IllegalStateException(
@@ -66,6 +71,16 @@ final class IsolatedMySqlTestDatabaseGuard {
         rejectConfigured(environment, "spring.datasource.hikari.data-source-class-name",
                 "Hikari data-source-class-name overrides are not allowed in tests.");
         rejectHikariDataSourceProperties(environment);
+    }
+
+    private static void requireExactValue(
+            ConfigurableEnvironment environment, String propertyName, String expectedValue) {
+        String actualValue = environment.getProperty(propertyName);
+        if (actualValue == null || !expectedValue.equalsIgnoreCase(actualValue.trim())) {
+            throw new IllegalStateException(
+                    "Unsafe test database configuration: " + propertyName
+                            + " must be set to " + expectedValue + ".");
+        }
     }
 
     static void validateInfrastructure(ConfigurableListableBeanFactory beanFactory) {

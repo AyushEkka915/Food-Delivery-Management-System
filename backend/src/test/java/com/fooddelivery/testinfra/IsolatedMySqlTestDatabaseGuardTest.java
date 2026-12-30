@@ -18,6 +18,54 @@ class IsolatedMySqlTestDatabaseGuardTest {
     }
 
     @Test
+    void rejectsUnsafeHibernateSchemaModes() {
+        for (String mode : new String[] {"create", "create-drop", "update", "none", ""}) {
+            MockEnvironment environment = safeEnvironment()
+                    .withProperty("spring.jpa.hibernate.ddl-auto", mode);
+
+            assertThrows(IllegalStateException.class, () -> validate(environment), mode);
+        }
+    }
+
+    @Test
+    void rejectsMissingHibernateSchemaMode() {
+        MockEnvironment environment = safeEnvironment();
+        removeProperty(environment, "spring.jpa.hibernate.ddl-auto");
+
+        assertThrows(IllegalStateException.class, () -> validate(environment));
+    }
+
+    @Test
+    void rejectsDisabledOrMissingFlywaySafetySettings() {
+        for (String property : new String[] {
+                "spring.flyway.enabled",
+                "spring.flyway.validate-on-migrate",
+                "spring.flyway.clean-disabled"}) {
+            MockEnvironment disabled = safeEnvironment().withProperty(property, "false");
+            assertThrows(IllegalStateException.class, () -> validate(disabled), property);
+
+            MockEnvironment missing = safeEnvironment();
+            removeProperty(missing, property);
+            assertThrows(IllegalStateException.class, () -> validate(missing), property);
+        }
+    }
+
+    @Test
+    void rejectsHigherPriorityOverridesOfRequiredSafetySettings() {
+        for (Map.Entry<String, String> override : Map.of(
+                "spring.jpa.hibernate.ddl-auto", "create",
+                "spring.flyway.enabled", "false",
+                "spring.flyway.validate-on-migrate", "false",
+                "spring.flyway.clean-disabled", "false").entrySet()) {
+            MockEnvironment environment = safeEnvironment();
+            environment.getPropertySources().addFirst(new MapPropertySource("test-override",
+                    Map.of(override.getKey(), override.getValue())));
+
+            assertThrows(IllegalStateException.class, () -> validate(environment), override.getKey());
+        }
+    }
+
+    @Test
     void rejectsDevelopmentDatabase() {
         MockEnvironment environment = safeEnvironment()
                 .withProperty("spring.datasource.url", "jdbc:mysql://localhost:3306/food_delivery");
@@ -110,12 +158,23 @@ class IsolatedMySqlTestDatabaseGuardTest {
         return environment
                 .withProperty("spring.datasource.url", "jdbc:mysql://localhost:3306/food_delivery_test")
                 .withProperty("spring.datasource.username", "foodapp_test")
-                .withProperty("spring.datasource.password", TEST_PASSWORD);
+                .withProperty("spring.datasource.password", TEST_PASSWORD)
+                .withProperty("spring.jpa.hibernate.ddl-auto", "validate")
+                .withProperty("spring.flyway.enabled", "true")
+                .withProperty("spring.flyway.validate-on-migrate", "true")
+                .withProperty("spring.flyway.clean-disabled", "true");
     }
 
     private static final String TEST_PASSWORD = "unit-test-placeholder";
 
     private static void validate(MockEnvironment environment) {
         IsolatedMySqlTestDatabaseGuard.validate(environment, TEST_PASSWORD);
+    }
+
+    private static void removeProperty(MockEnvironment environment, String propertyName) {
+        var propertySource = environment.getPropertySources().get("mockProperties");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> properties = (Map<String, Object>) propertySource.getSource();
+        properties.remove(propertyName);
     }
 }

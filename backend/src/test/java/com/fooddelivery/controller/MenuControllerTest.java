@@ -25,18 +25,24 @@ import com.fooddelivery.dto.menu.FoodCategoryResponse;
 import com.fooddelivery.dto.menu.FoodItemCreateRequest;
 import com.fooddelivery.dto.menu.FoodItemResponse;
 import com.fooddelivery.dto.menu.FoodItemUpdateRequest;
+import com.fooddelivery.dto.menu.FoodImageUploadResponse;
 import com.fooddelivery.entity.Role;
 import com.fooddelivery.entity.User;
 import com.fooddelivery.security.ApiAuthenticationEntryPoint;
 import com.fooddelivery.security.AuthenticatedUser;
 import com.fooddelivery.security.JwtAuthenticationFilter;
 import com.fooddelivery.security.JwtService;
+import com.fooddelivery.security.RestaurantApprovalGuard;
+import com.fooddelivery.entity.enums.RestaurantStatus;
+import com.fooddelivery.repository.RestaurantRepository;
+import com.fooddelivery.service.menu.FoodImageStorageService;
 import com.fooddelivery.service.menu.MenuService;
 import jakarta.servlet.http.Cookie;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -51,12 +57,15 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.mock.web.MockMultipartFile;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 @WebMvcTest(MenuController.class)
 @Import({SecurityConfig.class, CsrfConfiguration.class, JwtAuthenticationFilter.class,
-        ApiAuthenticationEntryPoint.class, MenuControllerTest.CookieTestConfiguration.class})
+        ApiAuthenticationEntryPoint.class, RestaurantApprovalGuard.class,
+        MenuControllerTest.CookieTestConfiguration.class})
 class MenuControllerTest {
     private static final String CREATE_JSON = """
             {"categoryId":4,"name":"Paneer Curry","description":"A curry","price":12.00,
@@ -69,6 +78,14 @@ class MenuControllerTest {
     @MockitoBean private MenuService menuService;
     @MockitoBean private JwtService jwtService;
     @MockitoBean private UserDetailsService userDetailsService;
+    @MockitoBean private RestaurantRepository restaurantRepository;
+    @MockitoBean private FoodImageStorageService foodImageStorageService;
+
+    @BeforeEach
+    void approvedRestaurantForExistingRoleTests() {
+        when(restaurantRepository.existsByOwner_IdAndStatus(any(Long.class), eq(RestaurantStatus.APPROVED)))
+                .thenReturn(true);
+    }
 
     @Test
     void restaurantManagerCanCreateItemUsingAuthenticatedPrincipal() throws Exception {
@@ -83,6 +100,47 @@ class MenuControllerTest {
                 .andExpect(jsonPath("$.data.name").value("Paneer Curry"));
 
         verify(menuService).createItem(any(FoodItemCreateRequest.class), same(manager));
+    }
+
+    @Test
+    void pendingRestaurantCannotCreateMenuItems() throws Exception {
+        AuthenticatedUser pending = principal(41L, "RESTAURANT");
+        when(restaurantRepository.existsByOwner_IdAndStatus(41L, RestaurantStatus.APPROVED)).thenReturn(false);
+
+        mockMvc.perform(withCsrf(post("/api/v1/restaurants/me/menu").with(user(pending))
+                        .contentType(MediaType.APPLICATION_JSON).content(CREATE_JSON)))
+                .andExpect(status().isForbidden());
+        verify(menuService, never()).createItem(any(), any());
+    }
+
+    @Test
+    void approvedOwnerCanUploadAndPendingOwnerCannotUploadFoodImages() throws Exception {
+        AuthenticatedUser approved = principal(41L, "RESTAURANT");
+        MockMultipartFile file = new MockMultipartFile("image", "dish.png", "image/png", new byte[] {1, 2, 3});
+        when(foodImageStorageService.storeForOwner(org.mockito.ArgumentMatchers.any(), same(approved)))
+                .thenReturn(new FoodImageUploadResponse("/uploads/food/7/12345678-1234-1234-1234-123456789012.png",
+                        "image/png"));
+
+        mockMvc.perform(withCsrf(multipart("/api/v1/restaurants/me/menu/images").file(file).with(user(approved))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.imageUrl").value(org.hamcrest.Matchers.startsWith("/uploads/food/7/")));
+        verify(foodImageStorageService).storeForOwner(org.mockito.ArgumentMatchers.any(), same(approved));
+
+        AuthenticatedUser pending = principal(42L, "RESTAURANT");
+        when(restaurantRepository.existsByOwner_IdAndStatus(42L, RestaurantStatus.APPROVED)).thenReturn(false);
+        mockMvc.perform(withCsrf(multipart("/api/v1/restaurants/me/menu/images").file(file).with(user(pending))))
+                .andExpect(status().isForbidden());
+        verify(foodImageStorageService, never()).storeForOwner(org.mockito.ArgumentMatchers.any(), same(pending));
+    }
+
+    @Test
+    void unauthenticatedUserCannotUploadFoodImages() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("image", "dish.png", "image/png", new byte[] {1, 2, 3});
+
+        mockMvc.perform(withCsrf(multipart("/api/v1/restaurants/me/menu/images").file(file)))
+                .andExpect(status().isUnauthorized());
+
+        verify(foodImageStorageService, never()).storeForOwner(org.mockito.ArgumentMatchers.any(), any());
     }
 
     @Test

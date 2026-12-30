@@ -14,7 +14,19 @@ import org.springframework.data.repository.query.Param;
 
 public interface RestaurantRepository extends JpaRepository<Restaurant, Long>, RestaurantCatalogRepository {
     Optional<Restaurant> findByOwner_Id(Long ownerId);
+    boolean existsByOwner_IdAndStatus(Long ownerId, RestaurantStatus status);
+    boolean existsByNameIgnoreCaseAndCityIgnoreCaseAndAddressLineIgnoreCase(String name, String city, String addressLine);
     Page<Restaurant> findByStatus(RestaurantStatus status, Pageable pageable);
+
+    @EntityGraph(attributePaths = "owner")
+    @Query("select restaurant from Restaurant restaurant "
+            + "where (:status is null or restaurant.status = :status) "
+            + "and (:search is null or lower(restaurant.name) like lower(concat('%', :search, '%')) "
+            + "or lower(restaurant.owner.name) like lower(concat('%', :search, '%')) "
+            + "or lower(restaurant.owner.email) like lower(concat('%', :search, '%'))) ")
+    Page<Restaurant> searchAdminDirectory(@Param("search") String search,
+                                          @Param("status") RestaurantStatus status,
+                                          Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Restaurant r where r.id = :restaurantId")

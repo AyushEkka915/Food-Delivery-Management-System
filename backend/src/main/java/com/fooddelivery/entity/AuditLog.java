@@ -8,6 +8,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.util.Map;
 import java.util.Objects;
+import java.time.LocalDateTime;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -38,6 +39,12 @@ public class AuditLog extends CreatedOnlyEntity {
 
     public static AuditLog create(User actor, String action, String entityType, String entityId,
             Map<String, Object> payloadJson, boolean reversible) {
+        return create(actor, action, entityType, entityId, payloadJson, reversible, null);
+    }
+
+    /** Creates a workflow audit row using the caller's authoritative event time. */
+    public static AuditLog create(User actor, String action, String entityType, String entityId,
+            Map<String, Object> payloadJson, boolean reversible, LocalDateTime occurredAt) {
         AuditLog log = new AuditLog();
         log.actor = actor;
         log.action = requireText(action, "action", 64);
@@ -45,6 +52,7 @@ public class AuditLog extends CreatedOnlyEntity {
         log.entityId = requireText(entityId, "entityId", 64);
         log.payloadJson = payloadJson;
         log.reversible = reversible;
+        if (occurredAt != null) log.setCreatedAtForCreation(occurredAt);
         return log;
     }
 

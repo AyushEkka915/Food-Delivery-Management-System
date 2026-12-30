@@ -14,14 +14,16 @@
     <groupId>com.fooddelivery</groupId>
     <artifactId>food-delivery-backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>Smart Food Delivery Management System - Backend</name>
-    <description>Java 21 / Spring Boot 3.5 backend for the Smart Food Delivery Management System</description>
+    <name>MEALISTA - Food Delivery Platform Backend</name>
+    <description>Java 21 / Spring Boot 3.5 backend for the MEALISTA food delivery platform</description>
 
     <properties>
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <jjwt.version>0.12.6</jjwt.version>
         <springdoc.version>2.6.0</springdoc.version>
+        <!-- Lets Surefire append the Mockito instrumentation agent to any caller-supplied JVM args. -->
+        <argLine></argLine>
     </properties>
 
     <dependencies>
@@ -128,6 +130,13 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
                     <release>${java.version}</release>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>@{argLine} -javaagent:${settings.localRepository}/net/bytebuddy/byte-buddy-agent/${byte-buddy.version}/byte-buddy-agent-${byte-buddy.version}.jar</argLine>
                 </configuration>
             </plugin>
         </plugins>

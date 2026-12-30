@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173fa6">
+  <meta name="description" content="MEALISTA — Good Food. Great Moments.">
+  <title>MEALISTA — Good Food. Great Moments.</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="/styles.css?v=8.0.57">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script type="module" src="/app.js?v=8.0.57"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="MEALISTA home"><span class="brand-mark" aria-hidden="true">F</span><span>MEALISTA</span></a>
+      <div id="session-actions" class="session-actions"></div>
+    </header>
+    <main id="app" class="main-content" aria-live="polite">
+      <div class="loading-card"><span class="spinner"></span><span>Preparing your workspace…</span></div>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <footer>MEALISTA <span>•</span> Good Food. Great Moments.</footer>
+  </div>
+  <div class="guest-signin-modal" hidden>
+    <section class="guest-signin-card" role="dialog" aria-modal="true" aria-labelledby="guest-signin-title" aria-describedby="guest-signin-description">
+      <button class="guest-signin-close" type="button" aria-label="Close">×</button>
+      <div class="guest-signin-photo" aria-hidden="true"></div>
+      <div class="guest-signin-content">
+        <span class="guest-signin-brand" aria-hidden="true">MEALISTA</span>
+        <h2 id="guest-signin-title">Sign in to add this dish to your cart</h2>
+        <p id="guest-signin-description">Choose an option to continue, or keep browsing.</p>
+        <div class="guest-signin-actions">
+          <button class="button" type="button" data-guest-modal-action="signin">Sign In</button>
+          <button class="button secondary" type="button" data-guest-modal-action="register">Create Account</button>
+          <button class="guest-signin-browse" type="button" data-guest-modal-close>Continue Browsing</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

@@ -46,6 +46,10 @@ class IsolatedMySqlDynamicPropertyGuardTest {
             registry.add("spring.datasource.url", () -> "jdbc:mysql://localhost:3306/food_delivery");
             registry.add("spring.datasource.username", () -> "foodapp");
             registry.add("spring.datasource.password", () -> "non-secret-test-value");
+            registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
+            registry.add("spring.flyway.enabled", () -> "true");
+            registry.add("spring.flyway.validate-on-migrate", () -> "true");
+            registry.add("spring.flyway.clean-disabled", () -> "true");
         }
     }
 

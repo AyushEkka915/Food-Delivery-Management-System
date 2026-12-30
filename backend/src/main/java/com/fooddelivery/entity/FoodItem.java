@@ -63,6 +63,26 @@ public class FoodItem extends AuditableEntity {
         this.stockQuantity = stockQuantity;
     }
 
+    public void deductStock(int quantity) {
+        if (quantity <= 0) throw new IllegalArgumentException("quantity must be positive");
+        if (stockQuantity == null || stockQuantity < quantity) {
+            throw new IllegalArgumentException("insufficient stock");
+        }
+        stockQuantity -= quantity;
+    }
+
+    public void restoreStock(int quantity) {
+        if (quantity <= 0) throw new IllegalArgumentException("quantity must be positive");
+        if (stockQuantity == null || stockQuantity < 0) {
+            throw new IllegalStateException("stockQuantity is not in a valid state");
+        }
+        try {
+            stockQuantity = Math.addExact(stockQuantity, quantity);
+        } catch (ArithmeticException exception) {
+            throw new IllegalArgumentException("restored stock exceeds the supported integer range", exception);
+        }
+    }
+
     private static String requireText(String value, String field, int maxLength) {
         Objects.requireNonNull(value, field + " is required");
         if (value.isBlank()) throw new IllegalArgumentException(field + " must not be blank");

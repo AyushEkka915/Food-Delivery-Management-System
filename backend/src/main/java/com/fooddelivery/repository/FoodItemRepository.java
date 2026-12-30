@@ -2,6 +2,8 @@ package com.fooddelivery.repository;
 
 import com.fooddelivery.entity.FoodItem;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,6 +22,12 @@ public interface FoodItemRepository extends JpaRepository<FoodItem, Long> {
     @Query("select item from FoodItem item where item.id = :itemId and item.restaurant.id = :restaurantId")
     Optional<FoodItem> findByIdAndRestaurant_IdForUpdate(
             @Param("itemId") Long itemId, @Param("restaurantId") Long restaurantId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select item from FoodItem item where item.id in :itemIds "
+            + "and item.restaurant.id = :restaurantId order by item.id asc")
+    List<FoodItem> findAllByIdInAndRestaurant_IdForUpdate(
+            @Param("itemIds") Collection<Long> itemIds, @Param("restaurantId") Long restaurantId);
 
     @Query(value = "select item from FoodItem item join item.restaurant restaurant "
             + "join fetch item.category where restaurant.id = :restaurantId "

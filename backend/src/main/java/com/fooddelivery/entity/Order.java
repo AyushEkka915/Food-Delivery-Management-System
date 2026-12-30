@@ -9,6 +9,10 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -100,7 +104,7 @@ public class Order extends AuditableEntity {
         order.customer = Objects.requireNonNull(customer, "customer is required");
         order.restaurant = Objects.requireNonNull(restaurant, "restaurant is required");
         order.address = address;
-        order.addressSnapshot = Objects.requireNonNull(addressSnapshot, "addressSnapshot is required");
+        order.addressSnapshot = immutableSnapshot(addressSnapshot);
         order.deliveryLocation = deliveryLocation;
         order.subtotal = Objects.requireNonNull(subtotal, "subtotal is required");
         order.total = Objects.requireNonNull(total, "total is required");
@@ -117,7 +121,7 @@ public class Order extends AuditableEntity {
     public User getCustomer() { return customer; }
     public Restaurant getRestaurant() { return restaurant; }
     public Address getAddress() { return address; }
-    public Map<String, Object> getAddressSnapshot() { return addressSnapshot; }
+    public Map<String, Object> getAddressSnapshot() { return immutableSnapshot(addressSnapshot); }
     public Location getDeliveryLocation() { return deliveryLocation; }
     public String getStatus() { return status; }
     public BigDecimal getSubtotal() { return subtotal; }
@@ -134,4 +138,109 @@ public class Order extends AuditableEntity {
     public LocalDateTime getCancelledAt() { return cancelledAt; }
     public String getCancelReason() { return cancelReason; }
     public Long getVersion() { return version; }
+
+    public void confirm(LocalDateTime occurredAt) {
+        transitionTo(OrderStatus.CONFIRMED, occurredAt);
+        confirmedAt = occurredAt;
+    }
+
+    public void startPreparation(LocalDateTime occurredAt) {
+        transitionTo(OrderStatus.PREPARING, occurredAt);
+        preparedAt = occurredAt;
+    }
+
+    public void markReadyForPickup(LocalDateTime occurredAt) {
+        transitionTo(OrderStatus.READY_FOR_PICKUP, occurredAt);
+        readyAt = occurredAt;
+    }
+
+    public void assignDelivery(LocalDateTime occurredAt) {
+        transitionTo(OrderStatus.ASSIGNED, occurredAt);
+    }
+
+    public void markPickedUp(LocalDateTime occurredAt) {
+        transitionTo(OrderStatus.PICKED_UP, occurredAt);
+    }
+
+    public void markOutForDelivery(LocalDateTime occurredAt) {
+        transitionTo(OrderStatus.OUT_FOR_DELIVERY, occurredAt);
+    }
+
+    public void markDelivered(LocalDateTime occurredAt) {
+        transitionTo(OrderStatus.DELIVERED, occurredAt);
+        deliveredAt = occurredAt;
+    }
+
+    public void reject(String reason, LocalDateTime occurredAt) {
+        OrderTransitionPolicy.requireReason(reason);
+        transitionTo(OrderStatus.REJECTED, occurredAt);
+    }
+
+    /** Customer or restaurant cancellation, permitted only before preparation starts. */
+    public void cancel(String reason, LocalDateTime occurredAt) {
+        String normalizedReason = OrderTransitionPolicy.requireReason(reason);
+        transitionTo(OrderStatus.CANCELLED, occurredAt);
+        cancelReason = normalizedReason;
+        cancelledAt = occurredAt;
+    }
+
+    /** Exceptional cancellation; the calling service must independently authorize the administrator. */
+    public void cancelByAdministrator(String reason, LocalDateTime occurredAt) {
+        String normalizedReason = OrderTransitionPolicy.requireReason(reason);
+        requireTimestamp(occurredAt);
+        OrderTransitionPolicy.requireAdministratorCancellationAllowed(currentStatus());
+        status = OrderStatus.CANCELLED.name();
+        cancelReason = normalizedReason;
+        cancelledAt = occurredAt;
+    }
+
+    public void failDelivery(String reason, LocalDateTime occurredAt) {
+        OrderTransitionPolicy.requireReason(reason);
+        transitionTo(OrderStatus.DELIVERY_FAILED, occurredAt);
+    }
+
+    private void transitionTo(OrderStatus nextStatus, LocalDateTime occurredAt) {
+        requireTimestamp(occurredAt);
+        OrderTransitionPolicy.requireAllowed(currentStatus(), nextStatus);
+        status = nextStatus.name();
+    }
+
+    private OrderStatus currentStatus() {
+        try {
+            return OrderStatus.valueOf(status);
+        } catch (IllegalArgumentException | NullPointerException exception) {
+            throw new IllegalStateException("Order has an unknown persisted status", exception);
+        }
+    }
+
+    private static void requireTimestamp(LocalDateTime occurredAt) {
+        Objects.requireNonNull(occurredAt, "Transition timestamp is required");
+    }
+
+    private static Map<String, Object> immutableSnapshot(Map<String, Object> snapshot) {
+        Objects.requireNonNull(snapshot, "addressSnapshot is required");
+        Map<String, Object> copy = new LinkedHashMap<>();
+        snapshot.forEach((key, value) -> copy.put(Objects.requireNonNull(key, "snapshot key is required"),
+                freezeSnapshotValue(value)));
+        return Collections.unmodifiableMap(copy);
+    }
+
+    private static Object freezeSnapshotValue(Object value) {
+        if (value instanceof Map<?, ?> nestedMap) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            nestedMap.forEach((key, nestedValue) -> {
+                if (!(key instanceof String stringKey)) {
+                    throw new IllegalArgumentException("snapshot map keys must be strings");
+                }
+                copy.put(stringKey, freezeSnapshotValue(nestedValue));
+            });
+            return Collections.unmodifiableMap(copy);
+        }
+        if (value instanceof List<?> nestedList) {
+            List<Object> copy = new ArrayList<>(nestedList.size());
+            nestedList.forEach(nestedValue -> copy.add(freezeSnapshotValue(nestedValue)));
+            return Collections.unmodifiableList(copy);
+        }
+        return value;
+    }
 }

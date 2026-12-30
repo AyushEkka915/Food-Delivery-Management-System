@@ -18,6 +18,8 @@ import com.fooddelivery.repository.FoodItemRepository;
 import com.fooddelivery.repository.RestaurantRepository;
 import com.fooddelivery.security.AuthenticatedUser;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -29,6 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class MenuService {
     private static final int MAX_PAGE_SIZE = 100;
     private static final String ITEM_NAME_CONSTRAINT = "uk_food_items_restaurant_name";
+    private static final Pattern STORED_IMAGE_PATH = Pattern.compile(
+            "^/uploads/food/([1-9][0-9]*)/([0-9a-fA-F-]{36}\\.(?:jpg|png|webp))$");
 
     private final FoodItemRepository foodItemRepository;
     private final FoodCategoryRepository foodCategoryRepository;
@@ -46,9 +50,10 @@ public class MenuService {
     public FoodItemResponse createItem(FoodItemCreateRequest request, AuthenticatedUser principal) {
         Restaurant restaurant = findOwnedRestaurant(principal);
         FoodCategory category = findCategory(request.categoryId());
+        String imageUrl = validateOwnedImagePath(request.imageUrl(), restaurant.getId());
         FoodItem item = FoodItem.create(restaurant, category, request.name(), request.description(),
                 request.price(), request.vegetarian(), request.stockQuantity(),
-                request.preparationTimeMinutes(), request.imageUrl());
+                request.preparationTimeMinutes(), imageUrl);
         try {
             return FoodItemMapper.toResponse(foodItemRepository.saveAndFlush(item));
         } catch (DataIntegrityViolationException | ConstraintViolationException exception) {
@@ -72,12 +77,13 @@ public class MenuService {
         Restaurant restaurant = findOwnedRestaurant(principal);
         FoodItem item = findLockedOwnedItem(itemId, restaurant);
         FoodCategory category = request.categoryId().map(this::findCategory).orElse(item.getCategory());
+        String requestedImageUrl = request.imageUrl().map(value -> validateOwnedImagePath(value, restaurant.getId()))
+                .orElse(item.getImageUrl());
         item.updateProfile(request.name().orElse(item.getName()),
                 request.description().orElse(item.getDescription()),
                 request.price().orElse(item.getPrice()),
                 request.vegetarian().orElse(item.isVegetarian()),
-                request.preparationTimeMinutes().orElse(item.getPreparationTimeMinutes()),
-                request.imageUrl().orElse(item.getImageUrl()));
+                request.preparationTimeMinutes().orElse(item.getPreparationTimeMinutes()), requestedImageUrl);
         item.changeCategory(category);
         try {
             return FoodItemMapper.toResponse(foodItemRepository.saveAndFlush(item));
@@ -134,6 +140,16 @@ public class MenuService {
         return foodCategoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "FOOD_CATEGORY_NOT_FOUND",
                         "Food category was not found"));
+    }
+
+    private static String validateOwnedImagePath(String imageUrl, Long restaurantId) {
+        if (imageUrl == null || imageUrl.isBlank() || !imageUrl.startsWith("/uploads/food")) return imageUrl;
+        Matcher match = STORED_IMAGE_PATH.matcher(imageUrl);
+        if (!match.matches() || !match.group(1).equals(String.valueOf(restaurantId))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FOOD_IMAGE_NOT_OWNED",
+                    "Uploaded images can only be used by the restaurant that uploaded them");
+        }
+        return imageUrl;
     }
 
     private static ApiException itemNotFound() {

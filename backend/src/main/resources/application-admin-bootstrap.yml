@@ -1,0 +1,20 @@
+spring:
+  main:
+    web-application-type: none
+    keep-alive: false
+  datasource:
+    url: ${MEALISTA_ADMIN_BOOTSTRAP_DB_URL:${MEALORA_ADMIN_BOOTSTRAP_DB_URL:}}
+    username: ${MEALISTA_ADMIN_BOOTSTRAP_DB_USERNAME:${MEALORA_ADMIN_BOOTSTRAP_DB_USERNAME:}}
+    password: ${MEALISTA_ADMIN_BOOTSTRAP_DB_PASSWORD:${MEALORA_ADMIN_BOOTSTRAP_DB_PASSWORD:}}
+  flyway:
+    enabled: true
+    url: ${MEALISTA_ADMIN_BOOTSTRAP_DB_URL:${MEALORA_ADMIN_BOOTSTRAP_DB_URL:}}
+    user: ${MEALISTA_ADMIN_BOOTSTRAP_FLYWAY_USERNAME:${MEALORA_ADMIN_BOOTSTRAP_FLYWAY_USERNAME:}}
+    password: ${MEALISTA_ADMIN_BOOTSTRAP_FLYWAY_PASSWORD:${MEALORA_ADMIN_BOOTSTRAP_FLYWAY_PASSWORD:}}
+    locations: classpath:db/migration/seedless-install
+    baseline-on-migrate: false
+    validate-on-migrate: true
+    clean-disabled: true
+  jpa:
+    hibernate:
+      ddl-auto: validate

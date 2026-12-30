@@ -18,6 +18,15 @@ import org.hibernate.annotations.Check;
 })
 @Check(constraints = "amount >= 0")
 public class Payment extends AuditableEntity {
+    private static final String COD_PROVIDER = "COD";
+    private static final String COD_METHOD = "COD";
+    private static final String PENDING = "PENDING";
+    private static final String PAID = "PAID";
+    private static final String VOID = "VOID";
+    public static final String DEMO_PROVIDER = "SIMULATED_DEMO";
+    public static final String DEMO_METHOD = "DEMO";
+    public static final String DEMO_SUCCESS = "DEMO_SUCCESS";
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "order_id", nullable = false)
     private Order order;
@@ -58,6 +67,12 @@ public class Payment extends AuditableEntity {
         return payment;
     }
 
+    public static Payment createSimulatedDemo(Order order, String idempotencyKey, BigDecimal amount) {
+        Payment payment = create(order, DEMO_PROVIDER, idempotencyKey, amount, DEMO_METHOD);
+        payment.status = DEMO_SUCCESS;
+        return payment;
+    }
+
     public Order getOrder() { return order; }
     public String getProvider() { return provider; }
     public String getProviderOrderId() { return providerOrderId; }
@@ -67,4 +82,39 @@ public class Payment extends AuditableEntity {
     public String getMethod() { return method; }
     public String getStatus() { return status; }
     public String getFailureReason() { return failureReason; }
+
+    public boolean isCodPayment() { return COD_PROVIDER.equals(provider) && COD_METHOD.equals(method); }
+    public boolean isSimulatedDemoPayment() {
+        return DEMO_PROVIDER.equals(provider) && DEMO_METHOD.equals(method) && DEMO_SUCCESS.equals(status);
+    }
+
+    /** Marks COD as paid after confirmed cash collection. Repeating PAID is harmless. */
+    public void markCodPaid() {
+        requireCodPayment();
+        if (PAID.equals(status)) {
+            return;
+        }
+        if (!PENDING.equals(status)) {
+            throw new IllegalStateException("Only a pending COD payment can be marked paid");
+        }
+        status = PAID;
+    }
+
+    /** Voids an unpaid COD payment after an eligible cancellation or rejection. */
+    public void voidUnpaidCodPayment() {
+        requireCodPayment();
+        if (VOID.equals(status)) {
+            return;
+        }
+        if (!PENDING.equals(status)) {
+            throw new IllegalStateException("Only a pending COD payment can be voided");
+        }
+        status = VOID;
+    }
+
+    private void requireCodPayment() {
+        if (!COD_PROVIDER.equals(provider) || !COD_METHOD.equals(method)) {
+            throw new IllegalStateException("This operation is only valid for COD payments");
+        }
+    }
 }

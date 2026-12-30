@@ -1,0 +1,16 @@
+# Activate with SPRING_PROFILES_ACTIVE=demo. Production profile excludes the demo gateway.
+spring:
+  datasource:
+    url: ${DEMO_DB_URL}
+    username: ${DEMO_DB_USERNAME}
+    password: ${DEMO_DB_PASSWORD}
+  flyway:
+    url: ${DEMO_DB_URL}
+    user: ${DEMO_FLYWAY_USER}
+    password: ${DEMO_FLYWAY_PASSWORD}
+
+app:
+  payment:
+    demo:
+      enabled: true
+      outcome: ${DEMO_PAYMENT_OUTCOME:SUCCESS}

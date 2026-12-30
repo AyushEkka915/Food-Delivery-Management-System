@@ -21,6 +21,8 @@ import java.sql.SQLException;
 
 import com.fooddelivery.dto.restaurant.RestaurantCreateRequest;
 import com.fooddelivery.dto.restaurant.RestaurantResponse;
+import com.fooddelivery.dto.restaurant.RestaurantLocationRequest;
+import com.fooddelivery.entity.Location;
 import com.fooddelivery.entity.Restaurant;
 import com.fooddelivery.entity.User;
 import com.fooddelivery.entity.enums.RestaurantStatus;
@@ -188,6 +190,25 @@ class RestaurantServiceTest {
                 () -> service.getMyRestaurant(principal));
 
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatus());
+    }
+
+    @Test
+    void restaurantLocationUpdateUsesOnlyTheAuthenticatedOwnersProfile() {
+        AuthenticatedUser principal = principal(8L);
+        Restaurant restaurant = mock(Restaurant.class);
+        Location location = mock(Location.class);
+        when(restaurantRepository.findByOwner_Id(8L)).thenReturn(Optional.of(restaurant));
+        when(restaurant.getLocation()).thenReturn(location);
+        when(restaurant.getId()).thenReturn(5L);
+        when(location.getName()).thenReturn("mealista-restaurant-5-location");
+        when(location.getId()).thenReturn(17L);
+        when(restaurant.getStatus()).thenReturn(RestaurantStatus.APPROVED);
+        when(restaurantRepository.save(restaurant)).thenReturn(restaurant);
+        service.updateMyLocation(new RestaurantLocationRequest(new java.math.BigDecimal("24.53"),
+                new java.math.BigDecimal("81.30")), principal);
+        verify(location).updateCoordinates(new java.math.BigDecimal("24.53"), new java.math.BigDecimal("81.30"));
+        verify(restaurantRepository).save(restaurant);
+        verify(restaurantRepository, never()).findById(any());
     }
 
     private static RestaurantCreateRequest request(Long locationId) {

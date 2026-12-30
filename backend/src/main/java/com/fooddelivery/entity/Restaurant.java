@@ -60,14 +60,16 @@ public class Restaurant extends AuditableEntity {
     public String getAddressLine() { return addressLine; }
     public String getCity() { return city; }
     public Location getLocation() { return location; }
+    public void setLocation(Location location) { this.location = location; }
     public User getOwner() { return owner; }
     public String getName() { return name; }
     public String getCuisine() { return cuisine; }
     public RestaurantStatus getStatus() { return status; }
     public boolean canTransitionStatusTo(RestaurantStatus nextStatus) {
         return (status == RestaurantStatus.PENDING
-                    && (nextStatus == RestaurantStatus.APPROVED || nextStatus == RestaurantStatus.SUSPENDED))
-                || (status == RestaurantStatus.APPROVED && nextStatus == RestaurantStatus.SUSPENDED);
+                    && (nextStatus == RestaurantStatus.APPROVED || nextStatus == RestaurantStatus.REJECTED))
+                || (status == RestaurantStatus.APPROVED
+                    && (nextStatus == RestaurantStatus.SUSPENDED || nextStatus == RestaurantStatus.CLOSED));
     }
 
     public void transitionStatusTo(RestaurantStatus nextStatus) {

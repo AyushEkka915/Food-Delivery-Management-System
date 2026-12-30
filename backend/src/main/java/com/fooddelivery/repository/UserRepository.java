@@ -21,6 +21,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByPhone(String phone);
 
+    @Query("select count(distinct u.id) from User u join u.roles userRole where userRole.name = :roleName")
+    long countUsersByRoleName(@Param("roleName") String roleName);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id = :userId")
     Optional<User> findByIdForUpdate(@Param("userId") Long userId);

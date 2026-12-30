@@ -99,4 +99,8 @@ public class Address extends AuditableEntity {
     public BigDecimal getLatitude() { return latitude; }
     public BigDecimal getLongitude() { return longitude; }
     public boolean isDefaultAddress() { return defaultAddress; }
+    public void updateCoordinates(java.math.BigDecimal latitude, java.math.BigDecimal longitude) {
+        this.latitude = validateCoordinate(latitude, "latitude", new java.math.BigDecimal("-90"), new java.math.BigDecimal("90"));
+        this.longitude = validateCoordinate(longitude, "longitude", new java.math.BigDecimal("-180"), new java.math.BigDecimal("180"));
+    }
 }

@@ -67,6 +67,23 @@ class MenuServiceTest {
     }
 
     @Test
+    void refusesAnUploadedImagePathOwnedByAnotherRestaurant() {
+        Restaurant restaurant = restaurant(20L);
+        FoodCategory category = category(4L, "Main Course");
+        when(restaurantRepository.findByOwner_Id(8L)).thenReturn(Optional.of(restaurant));
+        when(categoryRepository.findById(4L)).thenReturn(Optional.of(category));
+        String otherRestaurantImage = "/uploads/food/99/12345678-1234-1234-1234-123456789012.png";
+        FoodItemCreateRequest request = new FoodItemCreateRequest(4L, "Paneer Curry", "A curry",
+                new BigDecimal("12.00"), true, 0, 15, otherRestaurantImage);
+
+        ApiException exception = assertThrows(ApiException.class, () -> service.createItem(request, principal));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatus());
+        assertEquals("FOOD_IMAGE_NOT_OWNED", exception.getCode());
+        verify(itemRepository, never()).saveAndFlush(any(FoodItem.class));
+    }
+
+    @Test
     void listsAllItemsForOnlyTheAuthenticatedOwnersRestaurant() {
         Restaurant restaurant = restaurant(20L);
         FoodItem item = item(restaurant, category(4L, "Main Course"));

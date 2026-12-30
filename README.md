@@ -1,92 +1,143 @@
-# Smart Food Delivery Management System
+# MEALISTA
 
-A full-stack food delivery platform with four roles — customer, restaurant, delivery partner and admin — built as a college major project.
+**Good Food. Great Moments.**
 
-## What this is
+MEALISTA is a food delivery application with a Spring Boot backend and a browser frontend served by the same application. The current frontend uses HTML, CSS and Vanilla JavaScript; it does not use React or Vite.
 
-This is a food delivery management platform covering the full order journey: browsing restaurants and menus, cart and pricing, order placement, restaurant acceptance and preparation, delivery-partner assignment and live tracking, and admin oversight.
+## Current application
 
-It is built as a college major project to demonstrate practical Java backend development, data structures and algorithms (queues, heaps, graphs, sorting/searching), DBMS design, and a REST API consumed by a React frontend.
+### Stack
 
-The repository is currently at **Phase 0 (environment and repository setup)**. No application code exists yet — the sections below describe the intended stack and layout, not a working system.
+- Java 21 and Maven
+- Spring Boot 3.5, Spring MVC, Spring Data JPA and Spring Security
+- MySQL 8 and Flyway
+- HTML, CSS and Vanilla JavaScript in `backend/src/main/resources/static/`
+- JUnit 5, Mockito and Spring Security test support
 
-## Tech stack
+### Roles and workflows
 
-| Layer | Technologies |
-|---|---|
-| Frontend | React 18, Vite, Tailwind CSS 3.4, Axios, React Router, STOMP over WebSocket |
-| Backend | Java 21, Spring Boot 3.5, Spring Web, Spring Data JPA / Hibernate, Spring Security, WebSocket |
-| Database | MySQL 8, Flyway |
-| Testing | JUnit 5, Mockito |
-| Tools | Maven, Postman, Git |
+- **Customers:** public restaurant and dish discovery, search and categories, account registration and sign-in, cart, address selection, checkout, order history and order tracking.
+- **Restaurant owners:** self-registration pending Admin review, menu and food-image management, restaurant operations and order workflow.
+- **Delivery partners:** account approval, availability and location controls, delivery offers and lifecycle actions. The demo-only simulated GPS mode is profile-gated and is not real GPS.
+- **Admins:** restaurant and delivery-partner onboarding/approval, restaurant directory, food-category management and existing Admin operations.
+
+The project source contains these workflows, but this README does not claim production or end-to-end verification. The Maven repository lock previously prevented focused tests from running; check test status before release.
 
 ## Repository layout
 
-```
-.
-├── backend/          Spring Boot application (Maven)
-├── frontend/         React + Vite application
-├── docs/             Architecture, phase plan and project documentation
-├── design/           Design tokens, wireframes and component inventory
-├── scripts/          Helper scripts (setup, run, database utilities)
-├── postman/          Postman collections and environments
-├── .tools/           Project-local JDK/Maven/Node toolchain (gitignored)
-├── .editorconfig
-├── .env.example      Placeholder-only environment template (safe to commit)
-├── .gitattributes
-├── .gitignore
-└── README.md
+```text
+backend/                         Spring Boot app, static frontend, migrations and tests
+backend/src/main/resources/static/  Browser app served by Spring Boot
+backend/src/main/resources/db/migration/  Standard migration lineage
+backend/src/main/resources/db/migration/seedless-install/  Seedless lineage
+backend/src/test/                Unit, MVC-slice and guarded integration tests
+docs/                            Project and operational documentation
+tools/legacy-data-transfer/      Separate operator-run data transfer utility
 ```
 
-`backend/`, `frontend/`, `design/` and `postman/` are empty placeholders in Phase 0, each holding a `.gitkeep` so the folder is tracked. `scripts/` holds the Phase 0 environment helpers (`env.ps1`, `doctor.ps1`, `create-database.sql`). The pre-existing `TicketBookingSystem/` folder is an unrelated earlier exercise, not part of this project's layout.
+There is no separate React/Vite frontend build. Railway should build and run the Spring Boot project from `backend/`.
 
-## Prerequisites
+## Local development
 
-| Requirement | Version |
-|---|---|
-| JDK | 21 |
-| Maven | 3.9 |
-| Node.js | 20 or newer |
-| npm | Bundled with Node.js 20+ |
-| MySQL | 8 |
+Use JDK 21 and Maven. Set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` for a local MySQL database, plus a valid `JWT_SECRET`. For ordinary local development, `SPRING_PROFILES_ACTIVE` defaults to `dev` and the application listens on port 8080 unless `PORT` or `SERVER_PORT` is supplied.
 
-## Getting started
-
-There is nothing to build yet. This project is scaffolded only: no `pom.xml`, no `package.json`, no application source and no database migrations exist at this stage.
-
-Build and run instructions will be added in **Phase 4 (Spring Boot initialization)** once the backend skeleton actually exists. Commands are deliberately not documented here yet, because inventing them before the code exists would produce instructions that fail.
-
-What you *can* run today is the environment check:
+From the repository root:
 
 ```powershell
-. .\scripts\env.ps1     # activates the project-local JDK 21 + Maven 3.9 toolchain
-.\scripts\doctor.ps1    # read-only PASS/FAIL report for every dependency
+Set-Location backend
+mvn test
+mvn spring-boot:run
 ```
 
-The toolchain lives in `.tools/` (gitignored), so nothing is installed system-wide. `scripts/create-database.sql` creates the MySQL database and a least-privilege application user; see `docs/02-phase-0-environment.md` for the full procedure.
+Do not run database-dependent integration tests against a shared or production database. Review each test's isolation guard and configure a disposable database where required.
 
-## Project status
+## Database migration lineages
 
-- [x] **Phase 0** — Environment setup
-- [ ] Phase 1 — Requirements & architecture
-- [x] Phase 2 � UI/UX & wireframes
-- [x] Phase 3 - Database & ER
-- [x] Phase 4 - Spring Boot init
-- [ ] Phase 5 — Domain layer
-- [ ] Phase 6 — Auth & RBAC
-- [ ] Phase 7 — Restaurant & menu
-- [ ] Phase 8 — DSA core + tests
-- [ ] Phase 9 — Cart, pricing, coupons
-- [ ] Phase 10 — Order lifecycle + FIFO queue
-- [ ] Phase 11 — Delivery assignment (heap)
-- [ ] Phase 12 — Graph + Dijkstra + fees
-- [ ] Phase 13 — React frontend
-- [ ] Phase 14 — WebSocket live tracking
-- [ ] Phase 15 — Payments
-- [ ] Phase 16 — Admin + analytics + audit
-- [ ] Phase 17 — Testing & optimization
-- [ ] Phase 18 — Deployment & documentation
+MEALISTA has separate, intentionally incompatible Flyway V2 histories:
 
-## Author
+- `fresh-install` activates the standard `db/migration` lineage. Its V2 contains seeded account data, including a preconfigured Admin. **Do not use this lineage for production.** Do not edit or repair migration history to change that behavior.
+- `seedless-install` activates `db/migration/seedless-install`. Its V2 creates the role catalog without seeded user accounts. Use this lineage for a new production database and continue using it for that database on future starts.
+- `admin-bootstrap` is a separate, non-web, explicitly enabled one-shot profile. It uses the seedless migration location and strict database-target checks to provision the first Admin. It must be the only active profile for that process.
+- `seedless-demo` enables demo checkout and exposes the optional simulated-delivery feature. **Do not use it in production.**
 
-Ayush Ekka
+For a new production database, prepare an empty dedicated schema, run the controlled `admin-bootstrap` process once, remove all bootstrap-only variables, and then start normal MEALISTA with `SPRING_PROFILES_ACTIVE=seedless-install`. The bootstrap and normal service must target the same approved schema, and the DB URL must not contain credentials. Never point the bootstrap at `food_delivery`, `food_delivery_demo` or `food_delivery_test`. Do not apply the standard seeded V2 to a seedless database.
+
+Bootstrap variables (MEALISTA names preferred) are only for the one-shot process:
+
+- `MEALISTA_ADMIN_BOOTSTRAP_ENABLED`
+- `MEALISTA_ADMIN_BOOTSTRAP_DB_URL`
+- `MEALISTA_ADMIN_BOOTSTRAP_APPROVED_DB_URL`
+- `MEALISTA_ADMIN_BOOTSTRAP_APPROVED_DB_NAME`
+- `MEALISTA_ADMIN_BOOTSTRAP_DB_USERNAME` and `MEALISTA_ADMIN_BOOTSTRAP_DB_PASSWORD`
+- `MEALISTA_ADMIN_BOOTSTRAP_FLYWAY_USERNAME` and `MEALISTA_ADMIN_BOOTSTRAP_FLYWAY_PASSWORD`
+- `MEALISTA_ADMIN_NAME`, `MEALISTA_ADMIN_EMAIL`, `MEALISTA_ADMIN_PHONE`, `MEALISTA_ADMIN_PASSWORD`
+
+The validator rejects the bootstrap opt-in outside the exclusive `admin-bootstrap` profile. Legacy `MEALORA_` names remain accepted for compatibility; conflicting old and new values are rejected. Never place credentials in source, migration files, URLs, shell history or this repository.
+
+## Railway deployment
+
+Railway can detect Java/Spring Boot through Railpack. Configure the service root directory as `/backend`; the POM targets Java 21. A straightforward build is:
+
+```text
+mvn -B -DskipTests package
+```
+
+The packaged artifact name is `food-delivery-backend-0.0.1-SNAPSHOT.jar`. A normal web start command is:
+
+```text
+java -jar target/food-delivery-backend-0.0.1-SNAPSHOT.jar
+```
+
+Configure a Railway MySQL service and use its private service connection values. `DB_URL` must be a JDBC URL, for example `jdbc:mysql://<private-host>:<port>/<database>?serverTimezone=UTC`; do not assume a provider's generic `MYSQL_URL` value is already a JDBC URL.
+
+### Normal production variables
+
+Set these in the Railway application service's Variables/secrets, not in Git:
+
+| Variable | Purpose |
+|---|---|
+| `SPRING_PROFILES_ACTIVE=seedless-install` | Selects `prod` plus the seedless Flyway lineage; no demo profile |
+| `DB_URL` | JDBC URL for the dedicated production schema |
+| `DB_USERNAME`, `DB_PASSWORD` | Runtime application database account |
+| `SPRING_FLYWAY_USER`, `SPRING_FLYWAY_PASSWORD` | Recommended separate migration account with schema migration privileges |
+| `JWT_SECRET` | Base64-encoded signing key that decodes to at least 32 bytes |
+| `CORS_ALLOWED_ORIGINS` | The deployed browser origin if cross-origin access is needed |
+| `MEALISTA_FOOD_IMAGE_UPLOAD_DIR` | Persistent image directory described below |
+
+Railway injects `PORT`; the app now gives `PORT` precedence, then supports `SERVER_PORT`, with 8080 as the local fallback. No `SERVER_PORT` variable is needed on Railway. Configure the Railway health check at `/api/v1/health`.
+
+Optional settings include `MEALISTA_OSRM_BASE_URL`, `MEALISTA_ROUTING_CONNECT_TIMEOUT` and `MEALISTA_ROUTING_READ_TIMEOUT`. Routing, map tiles and the Leaflet browser library require their configured external services to be reachable. Review provider availability and terms before production traffic.
+
+### Persistent food-image uploads
+
+The default `./uploads/food-images` path is convenient for local development and is relative to the process working directory. A container's ordinary filesystem must not be treated as durable. Attach a Railway Volume to the application service, mount it at:
+
+```text
+/data/mealista/food-images
+```
+
+Set:
+
+```text
+MEALISTA_FOOD_IMAGE_UPLOAD_DIR=/data/mealista/food-images
+```
+
+The configured directory must be writable by the application. Back up the volume and retain it when replacing or redeploying the service. The app stores image files there and persists only their relative URL in the existing menu `imageUrl` field; no schema migration is required for uploads.
+
+### One-shot first Admin setup
+
+Do not leave `admin-bootstrap` as the continuously running Railway web-service profile. Run the packaged application as a controlled one-shot operator process/job with `SPRING_PROFILES_ACTIVE=admin-bootstrap`, `MEALISTA_ADMIN_BOOTSTRAP_ENABLED=true`, matching application/Flyway URLs and the exact approved schema name. Supply the remaining bootstrap variables securely through the platform's secret facility. Confirm the chosen Railway one-off process method and database grants before running it. After success, stop that process, remove every bootstrap-only variable, and deploy/restart the application with `SPRING_PROFILES_ACTIVE=seedless-install`.
+
+Do not use the sandbox database as the production target unless it has been separately approved and prepared for production.
+
+## Verification before release
+
+Run syntax and focused offline checks after confirming Maven repository access:
+
+```powershell
+node --check backend/src/main/resources/static/app.js
+Set-Location backend
+mvn -o "-Dtest=AdminBootstrapEnvironmentPostProcessorTest,FoodImageStorageServiceTest,MenuServiceTest,MenuControllerTest" test
+```
+
+The focused command is not a substitute for the full release test plan. Do not claim a test passed unless it actually ran and reported success. Do not use a demo or production database for tests.

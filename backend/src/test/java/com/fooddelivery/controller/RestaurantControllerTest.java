@@ -3,6 +3,8 @@ package com.fooddelivery.controller;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -26,6 +28,8 @@ import com.fooddelivery.security.AuthenticatedUser;
 import com.fooddelivery.security.InvalidAccessTokenException;
 import com.fooddelivery.security.JwtAuthenticationFilter;
 import com.fooddelivery.security.JwtService;
+import com.fooddelivery.security.RestaurantApprovalGuard;
+import com.fooddelivery.repository.RestaurantRepository;
 import com.fooddelivery.service.restaurant.RestaurantService;
 import jakarta.servlet.http.Cookie;
 import java.math.BigDecimal;
@@ -34,6 +38,7 @@ import java.util.Set;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -51,7 +56,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 @WebMvcTest(RestaurantController.class)
 @Import({SecurityConfig.class, CsrfConfiguration.class, JwtAuthenticationFilter.class,
-        ApiAuthenticationEntryPoint.class, RestaurantControllerTest.CookieTestConfiguration.class})
+        ApiAuthenticationEntryPoint.class, RestaurantApprovalGuard.class,
+        RestaurantControllerTest.CookieTestConfiguration.class})
 class RestaurantControllerTest {
     private static final String CREATE_JSON = """
             {"name":"New Restaurant","description":"A test restaurant","phone":"+919876543210",
@@ -64,6 +70,12 @@ class RestaurantControllerTest {
     @MockitoBean private RestaurantService restaurantService;
     @MockitoBean private JwtService jwtService;
     @MockitoBean private UserDetailsService userDetailsService;
+    @MockitoBean private RestaurantRepository restaurantRepository;
+
+    @BeforeEach
+    void approvedRestaurantForExistingRoleTests() {
+        when(restaurantRepository.existsByOwner_IdAndStatus(anyLong(), eq(RestaurantStatus.APPROVED))).thenReturn(true);
+    }
 
     @Test
     void restaurantRoleCanRegisterAndPrincipalIdentityOverridesNoClientIdentity() throws Exception {
@@ -134,6 +146,16 @@ class RestaurantControllerTest {
         verify(restaurantService, never()).getMyRestaurant(any());
     }
 
+    @Test
+    void pendingRestaurantCannotAccessRestaurantProfileOperations() throws Exception {
+        AuthenticatedUser principal = principal(41L, "RESTAURANT");
+        when(restaurantRepository.existsByOwner_IdAndStatus(41L, RestaurantStatus.APPROVED)).thenReturn(false);
+
+        mockMvc.perform(get("/api/v1/restaurants/me").with(user(principal)))
+                .andExpect(status().isForbidden());
+        verify(restaurantService, never()).getMyRestaurant(any());
+    }
+
     private MockHttpServletRequestBuilder withCsrf(MockHttpServletRequestBuilder request) {
         MockHttpServletRequest csrfRequest = new MockHttpServletRequest();
         MockHttpServletResponse csrfResponse = new MockHttpServletResponse();
@@ -158,7 +180,7 @@ class RestaurantControllerTest {
     private static RestaurantResponse response() {
         return new RestaurantResponse(7L, "New Restaurant", "A test restaurant", "+919876543210",
                 "Main Road", "Rewa", null, "North Indian", RestaurantStatus.PENDING,
-                LocalTime.of(10, 0), LocalTime.of(22, 0), new BigDecimal("0.00"), 0);
+                LocalTime.of(10, 0), LocalTime.of(22, 0), new BigDecimal("0.00"), 0, null, null);
     }
 
     @TestConfiguration

@@ -1,0 +1,13 @@
+# Enable simulated checkout without overriding the DB_URL datasource or seedless Flyway lineage.
+app:
+  payment:
+    demo:
+      enabled: true
+      outcome: ${DEMO_PAYMENT_OUTCOME:SUCCESS}
+
+# Simulation is available only through the seedless-demo profile group and stays off by default.
+mealista:
+  delivery:
+    simulation:
+      enabled: ${MEALISTA_DEMO_SIMULATION_ENABLED:false}
+      speed-multiplier: ${MEALISTA_DEMO_SIMULATION_SPEED:20}

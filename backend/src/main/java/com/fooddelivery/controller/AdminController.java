@@ -2,6 +2,7 @@ package com.fooddelivery.controller;
 
 import com.fooddelivery.dto.common.ApiResponse;
 import com.fooddelivery.dto.common.PageResponse;
+import com.fooddelivery.dto.restaurant.AdminRestaurantDirectoryResponse;
 import com.fooddelivery.dto.restaurant.RestaurantResponse;
 import com.fooddelivery.dto.restaurant.RestaurantStatusRequest;
 import com.fooddelivery.dto.restaurant.RestaurantSummaryResponse;
@@ -27,6 +28,17 @@ public class AdminController {
 
     public AdminController(AdminRestaurantService adminRestaurantService) {
         this.adminRestaurantService = adminRestaurantService;
+    }
+
+    @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<PageResponse<AdminRestaurantDirectoryResponse>>> getRestaurantDirectory(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) RestaurantStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.ok("Restaurant directory retrieved",
+                adminRestaurantService.searchDirectory(q, status, page, size)));
     }
 
     @GetMapping("/pending")

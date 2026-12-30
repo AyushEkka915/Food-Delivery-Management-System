@@ -16,7 +16,9 @@ public final class RestaurantMapper {
                 restaurant.getPhone(), restaurant.getAddressLine(), restaurant.getCity(),
                 restaurant.getLocation() == null ? null : restaurant.getLocation().getId(), restaurant.getCuisine(),
                 restaurant.getStatus(), restaurant.getOpeningTime(), restaurant.getClosingTime(),
-                restaurant.getRatingAverage(), restaurant.getRatingCount());
+                restaurant.getRatingAverage(), restaurant.getRatingCount(),
+                restaurant.getLocation() == null ? null : restaurant.getLocation().getLatitude(),
+                restaurant.getLocation() == null ? null : restaurant.getLocation().getLongitude());
     }
 
     public static RestaurantSummaryResponse toSummaryResponse(Restaurant restaurant) {

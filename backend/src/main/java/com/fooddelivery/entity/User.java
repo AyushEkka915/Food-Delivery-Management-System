@@ -44,6 +44,41 @@ public class User extends AuditableEntity {
         return user;
     }
 
+    /** Creates an active operational account for an administrator-provisioned role only. */
+    public static User provisionOperationalAccount(String name, String email, String phone,
+                                                    String passwordHash, Role operationalRole) {
+        Objects.requireNonNull(operationalRole, "operationalRole");
+        String roleName = operationalRole.getName();
+        if (!"RESTAURANT".equals(roleName) && !"DELIVERY_PARTNER".equals(roleName)) {
+            throw new IllegalArgumentException("Only operational account roles can be provisioned here");
+        }
+        User user = new User();
+        user.name = requireText(name, "name");
+        user.email = requireText(email, "email").toLowerCase(Locale.ROOT);
+        user.phone = requireText(phone, "phone");
+        user.passwordHash = requireText(passwordHash, "passwordHash");
+        user.status = UserStatus.ACTIVE;
+        user.roles.add(operationalRole);
+        return user;
+    }
+
+    /** Creates the first operator-provisioned administrator account. */
+    public static User provisionAdminAccount(String name, String email, String phone,
+                                             String passwordHash, Role adminRole) {
+        Objects.requireNonNull(adminRole, "adminRole");
+        if (!"ADMIN".equals(adminRole.getName())) {
+            throw new IllegalArgumentException("The bootstrap role must be ADMIN");
+        }
+        User user = new User();
+        user.name = requireText(name, "name");
+        user.email = requireText(email, "email").toLowerCase(Locale.ROOT);
+        user.phone = requireText(phone, "phone");
+        user.passwordHash = requireText(passwordHash, "passwordHash");
+        user.status = UserStatus.ACTIVE;
+        user.roles.add(adminRole);
+        return user;
+    }
+
     private static String requireText(String value, String field) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(field + " is required");

@@ -1,0 +1,14 @@
+# Normal application profile for databases initialized through the seedless first-admin path.
+# Keep this location as the permanent Flyway lineage for those databases.
+spring:
+  datasource:
+    url: ${DB_URL}
+  flyway:
+    enabled: true
+    url: ${DB_URL}
+    user: ${SPRING_FLYWAY_USER:${DB_USERNAME}}
+    password: ${SPRING_FLYWAY_PASSWORD:${DB_PASSWORD}}
+    locations: classpath:db/migration/seedless-install
+    baseline-on-migrate: false
+    validate-on-migrate: true
+    clean-disabled: true

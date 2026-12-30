@@ -5,6 +5,19 @@ spring:
   # Active profile is selected by SPRING_PROFILES_ACTIVE (defaults to dev).
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
+    group:
+      # Choose exactly one installation lineage for normal production startup.
+      fresh-install:
+        - prod
+        - standard-migrations
+      seedless-install:
+        - prod
+        - seedless-migrations
+      # Uses the seedless schema history and enables only the local simulated payment gateway.
+      seedless-demo:
+        - prod
+        - seedless-migrations
+        - seedless-demo-checkout
 
   # Datasource defaults are overridden per profile.
   datasource:
@@ -16,6 +29,11 @@ spring:
       maximum-pool-size: 10
       minimum-idle: 2
       connection-timeout: 30000
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
 
   jpa:
     # Flyway owns the schema; Hibernate only validates it.
@@ -42,9 +60,20 @@ spring:
       write-dates-as-timestamps: false
 
 server:
-  port: ${SERVER_PORT:8080}
+  # Railway injects PORT; SERVER_PORT remains available for local overrides.
+  port: ${PORT:${SERVER_PORT:8080}}
   servlet:
     context-path: /
+
+# Road routing is an optional service dependency. Failed requests must not affect
+# order or delivery lifecycle transactions.
+mealista:
+  uploads:
+    food-images-directory: ${MEALISTA_FOOD_IMAGE_UPLOAD_DIR:./uploads/food-images}
+  routing:
+    osrm-base-url: ${MEALISTA_OSRM_BASE_URL:https://router.project-osrm.org}
+    connect-timeout: ${MEALISTA_ROUTING_CONNECT_TIMEOUT:2s}
+    read-timeout: ${MEALISTA_ROUTING_READ_TIMEOUT:4s}
   error:
     include-message: never
     include-stacktrace: never
@@ -79,6 +108,23 @@ app:
     delivery-base-fee: ${DELIVERY_BASE_FEE:20.00}
     delivery-per-km-fee: ${DELIVERY_PER_KM_FEE:8.00}
     platform-commission-percent: ${PLATFORM_COMMISSION_PERCENT:12.00}
+
+delivery:
+  assignment:
+    response-timeout-seconds: 120
+    timeout-processor-interval-millis: 5000
+    timeout-processor-batch-size: 100
+    pool-release-processor-interval-millis: 5000
+    pool-release-processor-batch-size: 100
+    pool-expiration-processor-interval-millis: 5000
+    pool-expiration-processor-batch-size: 100
+    open-pool-radius-km: 3.00
+    open-pool-lifetime-minutes: 30
+    polling-interval-seconds: 10
+    pool-default-page-size: 20
+    pool-max-page-size: 50
+  partner:
+    location-max-age-seconds: 300
 
 # OpenAPI / Swagger
 springdoc:
